@@ -106,11 +106,14 @@ Requires **Node.js 20+** (zero `npm install` needed):
 git clone https://github.com/webinstudio-plugins/fearlessdesk.git
 cd fearlessdesk
 
-# Run all 7 deterministic engine & scouting unit tests
+# Run all 8 deterministic engine & scouting unit tests
 npm test
 
 # Start local war room server at http://127.0.0.1:3109
 npm start
+
+# Optional: Parse local Cloud9 official GRID LoL feeds via STL_DATA_DIR (never redistributed)
+STL_DATA_DIR=../stl-hackathon-2026-grid-starter npm run import:grid -- --series 2748702 --team "Cloud9 Kia"
 ```
 
 ### Running in JetBrains WebStorm / IntelliJ IDEA / JetBrains Air

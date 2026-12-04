@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "test": "node --test test/draft-engine.test.mjs"
+    "test": "node --test test/draft-engine.test.mjs",
+    "import:grid": "node scripts/build-grid-pack.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
