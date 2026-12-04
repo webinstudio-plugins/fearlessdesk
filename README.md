@@ -70,7 +70,7 @@ fearlessdesk/
 ├── package.json                    # Zero-dep ESM package (`npm start`, `npm test`)
 ├── server.js                       # Local static server (http://127.0.0.1:3109)
 ├── test/
-│   └── draft-engine.test.mjs       # 7 automated unit test suites (node:test)
+│   └── draft-engine.test.mjs       # 9 automated unit test suites (node:test)
 ├── assets/                         # High-DPI Playwright QA screenshots
 └── docs/                           # GitHub Pages production root
     ├── index.html                  # Semantic 3-workspace broadcast shell
@@ -106,20 +106,20 @@ Requires **Node.js 20+** (zero `npm install` needed):
 git clone https://github.com/webinstudio-plugins/fearlessdesk.git
 cd fearlessdesk
 
-# Run all 8 deterministic engine & scouting unit tests
+# Run all 9 deterministic engine & official GRID LoL schema unit tests
 npm test
 
 # Start local war room server at http://127.0.0.1:3109
 npm start
 
-# Optional: Parse local Cloud9 official GRID LoL feeds via STL_DATA_DIR (never redistributed)
-STL_DATA_DIR=../stl-hackathon-2026-grid-starter npm run import:grid -- --series 2748702 --team "Cloud9 Kia"
+# Optional: Stream official Cloud9 GRID LoL .jsonl.zst feeds directly via STL_DATA_DIR (zero decompression, zero redistribution)
+STL_DATA_DIR=../stl-hackathon-2026-grid-starter npm run import:grid -- --team "Cloud9 Kia" --limit 5
 ```
 
-### Running in JetBrains WebStorm / IntelliJ IDEA / JetBrains Air
-1. Open the cloned `fearlessdesk/` folder directly in **JetBrains WebStorm** (free for non-commercial use) or **IntelliJ IDEA**.
-2. Use the built-in Node.js test runner on `test/draft-engine.test.mjs` (`7/7 passing`) to inspect and step-debug every Fearless draft rule, win-probability calculation, and GRID parser branch.
-3. Run `server.js` from the IDE Run tool window or preview `docs/index.html` directly, and collaborate with **JetBrains Air** coding agents (Junie, Codex, Claude) to extend custom team scouting packs or add new pro-meta patches.
+### Running in JetBrains WebStorm 2026.3
+1. Open the cloned `fearlessdesk/` folder directly in **JetBrains WebStorm 2026.3** (`.idea/` project settings, Node.js Server/Test run configurations, and static inspection profile are committed to the repository).
+2. Run `test/draft-engine.test.mjs` (`9/9 passing`) from the built-in Node.js test runner to inspect every Fearless draft rule, win-probability calculation, and official GRID `draftActions[]` / `objectives[]` / `GD@15` parser branch.
+3. Run `server.js` from the IDE Run tool window or preview `docs/index.html` directly, and run WebStorm static inspections against `.idea/inspectionProfiles/Project_Default.xml`.
 
 ---
 

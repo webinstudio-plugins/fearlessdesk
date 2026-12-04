@@ -141,3 +141,101 @@ test("parseGridOrScrimJson natively parses official Cloud9 GRID Event Feed JSON 
   assert.equal(dossier.sampleSize, 3);
   assert.equal(dossier.record.wins, 2);
 });
+
+test("parseGridOrScrimJson extracts official Cloud9 GRID draftActions bans, objectives[] array, firstKill & GD@15", () => {
+  const at15 = JSON.stringify({
+    sequenceNumber: 120,
+    events: [
+      {
+        type: "player-purchased-item",
+        includesFullState: false,
+        seriesState: {
+          games: [
+            {
+              id: "g-real-1",
+              clock: { currentSeconds: 905 },
+              teams: [
+                { id: "47351", name: "Cloud9 Kia", totalMoneyEarned: 24162 },
+                { id: "54198", name: "LYON", totalMoneyEarned: 22942 },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const finalState = JSON.stringify({
+    sequenceNumber: 400,
+    events: [
+      {
+        type: "series-ended-series",
+        includesFullState: true,
+        seriesState: {
+          valid: true,
+          games: [
+            {
+              id: "g-real-1",
+              duration: "PT29M58.019S",
+              clock: { currentSeconds: 1798 },
+              draftActions: [
+                { type: "ban", drafter: { id: "54198" }, draftable: { name: "K'Sante" } },
+                { type: "ban", drafter: { id: "47351" }, draftable: { name: "Skarner" } },
+              ],
+              teams: [
+                {
+                  id: "47351",
+                  name: "Cloud9 Kia",
+                  side: "red",
+                  won: true,
+                  firstKill: true,
+                  moneyDifference: 14686,
+                  objectives: [
+                    { type: "slayVoidGrub", completionCount: 4, completedFirst: true },
+                    { type: "destroyTower", completionCount: 11, completedFirst: true },
+                    { type: "slayOceanDrake", completionCount: 1, completedFirst: true },
+                    { type: "slayBaron", completionCount: 1, completedFirst: true },
+                  ],
+                  players: [
+                    { name: "Thanatos", character: { name: "Jayce" } },
+                    { name: "Blaber", character: { name: "Vi" } },
+                    { name: "Loki", character: { name: "Azir" } },
+                    { name: "Zven", character: { name: "Varus" } },
+                    { name: "Vulcan", character: { name: "Rakan" } },
+                  ],
+                },
+                {
+                  id: "54198",
+                  name: "LYON",
+                  side: "blue",
+                  won: false,
+                  firstKill: false,
+                  moneyDifference: -14686,
+                  objectives: [{ type: "slayVoidGrub", completionCount: 2, completedFirst: false }],
+                  players: [
+                    { name: "Licorice", character: { name: "Gnar" } },
+                    { name: "Oddielan", character: { name: "Viego" } },
+                    { name: "Saint", character: { name: "Orianna" } },
+                    { name: "Hena", character: { name: "Ezreal" } },
+                    { name: "Lyonz", character: { name: "Rell" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+
+  const dossier = parseGridOrScrimJson(`${at15}\n${finalState}`, "Cloud9 Kia");
+  assert.equal(dossier.teamName, "Cloud9 Kia");
+  assert.equal(dossier.sampleSize, 1);
+  assert.equal(dossier.record.winRate, 100);
+  assert.equal(dossier.macroMetrics.gd15, 1220);
+  assert.equal(dossier.macroMetrics.voidgrubsAvg, 4);
+  assert.equal(dossier.macroMetrics.firstBloodPct, 100);
+  assert.equal(dossier.macroMetrics.firstTowerPct, 100);
+  assert.equal(dossier.macroMetrics.firstDragonPct, 100);
+  assert.equal(dossier.macroMetrics.baronControlPct, 100);
+  assert.ok(dossier.priorityThreats.some((t) => t.championId === "KSante" && t.banRate === 100));
+});

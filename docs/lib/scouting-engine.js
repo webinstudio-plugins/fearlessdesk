@@ -189,9 +189,46 @@ function normalizeChampKey(name) {
   return alias[cleaned] || cleaned.replace(/['\s.]/g, "");
 }
 
+function parseIsoDurationMinutes(iso) {
+  if (typeof iso !== "string") return null;
+  const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/i);
+  if (!m) return null;
+  const hours = Number(m[1] || 0);
+  const mins = Number(m[2] || 0);
+  const secs = Number(m[3] || 0);
+  const total = hours * 60 + mins + secs / 60;
+  return total > 0 ? total : null;
+}
+
+function extractGridObjectives(objectives) {
+  if (Array.isArray(objectives)) {
+    let voidgrubs = 0;
+    let barons = 0;
+    let firstTower = false;
+    let firstDragon = false;
+    for (const o of objectives) {
+      const type = String(o?.type || "");
+      const count = Number(o?.completionCount || 0);
+      if (type === "slayVoidGrub") voidgrubs += count;
+      if (type === "slayBaron") barons += count;
+      if (type === "destroyTower" && o?.completedFirst) firstTower = true;
+      if (/^slay.*(Drake|Dragon)$/i.test(type) && o?.completedFirst) firstDragon = true;
+    }
+    return { isArray: true, voidgrubs, barons, firstTower, firstDragon };
+  }
+  return {
+    isArray: false,
+    voidgrubs: Number(objectives?.voidgrubs ?? 3),
+    barons: Number(objectives?.barons ?? 0),
+    firstTower: false,
+    firstDragon: Number(objectives?.dragons || 0) >= 2,
+  };
+}
+
 /**
  * Parses official GRID Series State JSON (seriesState.games[].teams[]),
- * official Cloud9 GRID Event Feed JSON Lines (.jsonl — extracts last includesFullState:true seriesState),
+ * official Cloud9 GRID Event Feed JSON Lines (.jsonl — extracts last valid includesFullState:true seriesState
+ * plus real GD@15 snapshots, draftActions[] bans, and objectives[] arrays),
  * OR simplified coach scrim JSON arrays into a live FearlessDesk Scouting Dossier.
  */
 export function parseGridOrScrimJson(rawInput, targetTeamName = "") {
@@ -201,26 +238,60 @@ export function parseGridOrScrimJson(rawInput, targetTeamName = "") {
     try {
       payload = JSON.parse(trimmed);
     } catch {
-      // Try GRID JSON Lines (.jsonl) envelope format: pick latest event with includesFullState === true
+      // Try GRID JSON Lines (.jsonl) envelope format: pick latest valid full state + compute GD@15 per game
       const lines = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const fullStates = [];
+      const validFullStates = [];
+      const fallbackFullStates = [];
+      const gd15ByGameTeam = new Map();
       for (const line of lines) {
         try {
           const env = JSON.parse(line);
-          if (env?.seriesState?.games) fullStates.push(env.seriesState);
+          if (env?.seriesState?.games) fallbackFullStates.push(env.seriesState);
           for (const ev of env?.events || []) {
-            if (ev?.includesFullState && ev?.seriesState?.games) {
-              fullStates.push(ev.seriesState);
+            const state = ev?.seriesState;
+            if (!state?.games) continue;
+            for (const g of state.games) {
+              const sec = Number(g?.clock?.currentSeconds || 0);
+              if (sec >= 900 && !gd15ByGameTeam.has(String(g.id)) && Array.isArray(g.teams) && g.teams.length >= 2) {
+                const [a, b] = g.teams;
+                const aGold = Number(a.totalMoneyEarned ?? a.netWorth ?? 0);
+                const bGold = Number(b.totalMoneyEarned ?? b.netWorth ?? 0);
+                if (aGold > 0 && bGold > 0) {
+                  gd15ByGameTeam.set(String(g.id), {
+                    [String(a.id || a.name)]: aGold - bGold,
+                    [String(b.id || b.name)]: bGold - aGold,
+                  });
+                }
+              }
+            }
+            if (ev?.includesFullState) {
+              if (state.valid !== false) validFullStates.push(state);
+              else fallbackFullStates.push(state);
             }
           }
         } catch {
           // ignore non-JSON line
         }
       }
-      if (!fullStates.length) {
+      const chosen = validFullStates.length ? validFullStates[validFullStates.length - 1] : fallbackFullStates[fallbackFullStates.length - 1];
+      if (!chosen) {
         throw new Error("Invalid JSON/JSONL. Provide GRID seriesState JSON, GRID events_*.jsonl, or scrim JSON.");
       }
-      payload = fullStates[fullStates.length - 1];
+      // Attach streamed GD@15 snapshots onto games
+      payload = {
+        ...chosen,
+        games: (chosen.games || []).map((g) => {
+          const snap = gd15ByGameTeam.get(String(g.id));
+          if (!snap) return g;
+          return {
+            ...g,
+            teams: (g.teams || []).map((t) => ({
+              ...t,
+              gd15: t.gd15 ?? snap[String(t.id || t.name)] ?? t.moneyDifference ?? 0,
+            })),
+          };
+        }),
+      };
     }
   } else {
     payload = rawInput;
@@ -237,28 +308,50 @@ export function parseGridOrScrimJson(rawInput, targetTeamName = "") {
 
   const extractedGames = [];
   for (const s of seriesList) {
+    if (s.valid === false && seriesList.length > 1) continue;
     for (const g of s.games || []) {
       const teams = g.teams || [];
       if (teams.length >= 2) {
+        const draftBansByTeamId = new Map();
+        for (const da of g.draftActions || []) {
+          if (String(da?.type || "").toLowerCase() === "ban" && da?.drafter?.id && da?.draftable?.name) {
+            const tid = String(da.drafter.id);
+            const list = draftBansByTeamId.get(tid) || [];
+            list.push(normalizeChampKey(da.draftable.name));
+            draftBansByTeamId.set(tid, list);
+          }
+        }
+        const durationMin = Number(
+          g.durationMin ||
+          (g.clock?.currentSeconds ? g.clock.currentSeconds / 60 : null) ||
+          parseIsoDurationMinutes(g.duration) ||
+          31.5
+        );
         extractedGames.push({
-          durationMin: Number(g.durationMin || (g.clock?.currentSeconds ? g.clock.currentSeconds / 60 : 31.5)),
-          teams: teams.map((t, idx) => ({
-            name: t.name || t.teamName || (idx === 0 ? "Blue Team" : "Red Team"),
-            side: String(t.side || (idx === 0 ? "blue" : "red")).toLowerCase(),
-            won: Boolean(t.won ?? t.winner),
-            gd15: Number(t.gd15 ?? t.goldDiffAt15 ?? 0),
-            firstBlood: Boolean(t.firstBlood),
-            firstTower: Boolean(t.firstTower),
-            voidgrubs: Number(t.voidgrubs ?? t.objectives?.voidgrubs ?? 3),
-            firstDragon: Boolean(t.firstDragon ?? (Number(t.objectives?.dragons || 0) >= 2)),
-            baron: Number(t.barons ?? t.objectives?.barons ?? (t.won ? 1 : 0)),
-            bans: (t.bans || []).map(normalizeChampKey),
-            players: (t.players || []).map((p, pIdx) => ({
-              name: p.name || `Player${pIdx + 1}`,
-              role: ["TOP", "JGL", "MID", "BOT", "SUP"][pIdx] || "MID",
-              championId: normalizeChampKey(p.character?.name || p.champion || p.championId || ""),
-            })),
-          })),
+          durationMin,
+          teams: teams.map((t, idx) => {
+            const obj = extractGridObjectives(t.objectives);
+            const explicitBans = (t.bans || []).map(normalizeChampKey);
+            const gridDraftBans = t.id ? draftBansByTeamId.get(String(t.id)) || [] : [];
+            const bans = explicitBans.length ? explicitBans : gridDraftBans;
+            return {
+              name: t.name || t.teamName || (idx === 0 ? "Blue Team" : "Red Team"),
+              side: String(t.side || (idx === 0 ? "blue" : "red")).toLowerCase(),
+              won: Boolean(t.won ?? t.winner),
+              gd15: Number(t.gd15 ?? t.goldDiffAt15 ?? t.moneyDifference ?? 0),
+              firstBlood: Boolean(t.firstBlood ?? t.firstKill),
+              firstTower: Boolean(t.firstTower ?? obj.firstTower),
+              voidgrubs: Number(t.voidgrubs ?? obj.voidgrubs),
+              firstDragon: Boolean(t.firstDragon ?? obj.firstDragon),
+              baron: Number(t.barons ?? (obj.isArray ? obj.barons : t.objectives?.barons ?? (t.won ? 1 : 0))),
+              bans,
+              players: (t.players || []).map((p, pIdx) => ({
+                name: String(p.name || `Player${pIdx + 1}`).trim(),
+                role: ["TOP", "JGL", "MID", "BOT", "SUP"][pIdx] || "MID",
+                championId: normalizeChampKey(p.character?.name || p.champion || p.championId || ""),
+              })),
+            };
+          }),
         });
       }
     }
