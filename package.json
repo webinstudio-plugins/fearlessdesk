@@ -1,0 +1,16 @@
+{
+  "name": "fearlessdesk",
+  "version": "1.0.0",
+  "description": "Pro League of Legends Fearless Draft Series Organizer & Macro Scouting War Room — Built for Cloud9 x JetBrains Sky's The Limit Hackathon 2026",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "test": "node --test test/draft-engine.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
