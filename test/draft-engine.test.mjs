@@ -38,6 +38,10 @@ test("20-step official tournament draft enforces uniqueness and supports undo", 
   s = undoDraftAction(s);
   assert.equal(s.games[0].redBans[0], null);
   assert.equal(s.games[0].stepIndex, 1);
+
+  const nextSeries = advanceToNextGame(s, "blue", true);
+  assert.equal(nextSeries.games.length, 2);
+  assert.equal(nextSeries.games[1].blueTeam, s.games[0].redTeam);
 });
 
 test("Hard Fearless locks all 20 prior picks in Game 3 while Soft Fearless locks only acting team's picks", () => {

@@ -43,12 +43,17 @@ Instead of accepting generic dark-neon AI boilerplate, we fed `Codex (gpt-6.2-as
 - Tabular monospace telemetry (`JetBrains Mono`), custom SVG role/UI glyphs (zero emoji clutter), and a single-page `@media print` A4/Letter on-stage prep brief.
 - Codex generated `docs/index.html`, `docs/styles.css`, and `docs/app.js` against our tested ES module contracts, then ran automated headless checks across `1440×900`, `1280×720`, and `390×844` viewports, verifying zero horizontal overflow and single-page print layout.
 
-### Stage 4: Iterative Feature Layering Against Real Judge Blueprints
+### Stage 4: Iterative Feature Layering & JetBrains WebStorm 2026.3 Static Inspection
 After reviewing Cloud9's official Category 2 `Submission Specifics`, we layered two high-impact coaching capabilities directly onto the verified engine and UI without breaking any existing tests:
 1. **Live Draft Winrate Impact (`computeDraftWinProbability` + `winrateDelta`)**: Real-time Blue vs. Red win probability ribbon directly below the broadcast ban strip, plus exact projected `+X.X% WR` impact badges on every Coach Copilot recommendation.
 2. **Data-Backed "How to Win" Counter-Strategies (`generateHowToWinInsights`)**: Three dynamically computed, quantified counter-strategy cards cross-referencing opponent side splits, Voidgrubs/GD@15 tempo, and Game 1–5 Fearless pool erosion.
 
-All **7 unit tests** (`npm test`) and live Playwright QA across 5 views passed with **0 console errors** and **0 horizontal overflow**.
+We then ran **JetBrains WebStorm 2026.3.0.1 (`Build #WS-263.7307.348`)** headless static code inspection (`inspect.bat` using our committed `.idea/inspectionProfiles/Project_Default.xml`) across the entire codebase, which surfaced three concrete cleanup items that unit tests alone did not flag:
+- `ES6UnusedImports` in `test/draft-engine.test.mjs` (`advanceToNextGame` imported without assertion — fixed by adding a live side-swap progression test).
+- `JSUnusedAssignment` in `docs/lib/draft-engine.js` (redundant initializer on `winrateDelta`).
+- `MarkdownUnresolvedHeaderReference` in `README.md` (broken `#grid-series-state-json-ingestion` anchor badge).
+
+All **8 unit tests** (`npm test`), **JetBrains WebStorm 2026.3 re-inspection**, and live Playwright QA across 5 views passed with **0 console errors** and **0 horizontal overflow**.
 
 ---
 

@@ -564,7 +564,7 @@ export function recommendNextActions({ series, champions, champById, opponentDos
 
   scored.sort((a, b) => b.score - a.score);
   const top5 = scored.slice(0, 5).map((rec) => {
-    let winrateDelta = 0;
+    let winrateDelta;
     try {
       const sim = applyDraftAction(series, rec.championId);
       const simProb = computeDraftWinProbability({ series: sim, champById, opponentDossier });

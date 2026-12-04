@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-0095FF.svg)](./LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-0B101B.svg)](https://webinstudio-plugins.github.io/fearlessdesk/)
 [![Data Source](https://img.shields.io/badge/Riot_Data_Dragon-16.23.1_(173_Champs)-146E51.svg)](https://ddragon.leagueoflegends.com/)
-[![GRID Compatible](https://img.shields.io/badge/GRID_Esports-Series_State_JSON-1554F6.svg)](#grid-series-state-json-ingestion)
+[![GRID Compatible](https://img.shields.io/badge/GRID_Esports-Series_State_JSON-1554F6.svg)](#3-macro-scouting-grid-series-state-ingestion--how-to-win-counter-strategies)
 
 > **Built for Cloud9 × JetBrains: Sky's The Limit Hackathon 2026 — Category 2 (League of Legends: Macro Scouting & Draft Management System)**
 
