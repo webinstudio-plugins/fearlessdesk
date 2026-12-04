@@ -122,3 +122,18 @@ test("generateHowToWinInsights builds 3 quantified counter-strategies cross-refe
   assert.ok(insights[0].detail.includes("FLY"));
   assert.ok(insights.some((i) => i.tag.includes("FEARLESS G3 PINCH")));
 });
+
+test("parseGridOrScrimJson natively parses official Cloud9 GRID Event Feed JSON Lines (.jsonl)", () => {
+  const line1 = JSON.stringify({
+    sequenceNumber: 1,
+    events: [{ type: "grid-started-feed", includesFullState: false }],
+  });
+  const line2 = JSON.stringify({
+    sequenceNumber: 2,
+    events: [{ type: "series-ended-series", includesFullState: true, seriesState: SAMPLE_GRID_SERIES_JSON.seriesState }],
+  });
+  const dossier = parseGridOrScrimJson(`${line1}\n${line2}`, "Shopify Rebellion");
+  assert.equal(dossier.teamName, "Shopify Rebellion");
+  assert.equal(dossier.sampleSize, 3);
+  assert.equal(dossier.record.wins, 2);
+});

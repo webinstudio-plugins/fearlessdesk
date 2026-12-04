@@ -190,11 +190,41 @@ function normalizeChampKey(name) {
 }
 
 /**
- * Parses official GRID Series State JSON (seriesState.games[].teams[]) OR simplified coach scrim JSON arrays
- * into a live FearlessDesk Scouting Dossier with computed side splits, champion threat scores, and macro metrics.
+ * Parses official GRID Series State JSON (seriesState.games[].teams[]),
+ * official Cloud9 GRID Event Feed JSON Lines (.jsonl — extracts last includesFullState:true seriesState),
+ * OR simplified coach scrim JSON arrays into a live FearlessDesk Scouting Dossier.
  */
 export function parseGridOrScrimJson(rawInput, targetTeamName = "") {
-  const payload = typeof rawInput === "string" ? JSON.parse(rawInput) : rawInput;
+  let payload;
+  if (typeof rawInput === "string") {
+    const trimmed = rawInput.trim();
+    try {
+      payload = JSON.parse(trimmed);
+    } catch {
+      // Try GRID JSON Lines (.jsonl) envelope format: pick latest event with includesFullState === true
+      const lines = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const fullStates = [];
+      for (const line of lines) {
+        try {
+          const env = JSON.parse(line);
+          if (env?.seriesState?.games) fullStates.push(env.seriesState);
+          for (const ev of env?.events || []) {
+            if (ev?.includesFullState && ev?.seriesState?.games) {
+              fullStates.push(ev.seriesState);
+            }
+          }
+        } catch {
+          // ignore non-JSON line
+        }
+      }
+      if (!fullStates.length) {
+        throw new Error("Invalid JSON/JSONL. Provide GRID seriesState JSON, GRID events_*.jsonl, or scrim JSON.");
+      }
+      payload = fullStates[fullStates.length - 1];
+    }
+  } else {
+    payload = rawInput;
+  }
   const seriesList = Array.isArray(payload)
     ? payload
     : payload?.seriesState
